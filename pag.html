@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Diego Cordero Reyes</title>
+
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+    }
+
+    body{
+      background:#f5f5f5;
+      color:#111;
+      font-family:Arial, Helvetica, sans-serif;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+    }
+
+    header{
+      width:100%;
+      padding:40px 20px;
+      text-align:center;
+      background:white;
+      border-bottom:1px solid #e0e0e0;
+    }
+
+    header h1{
+      font-size:2.8rem;
+      font-weight:300;
+      letter-spacing:2px;
+    }
+
+    header p{
+      margin-top:10px;
+      color:#666;
+      font-size:1rem;
+    }
+
+    main{
+      width:100%;
+      max-width:1200px;
+      padding:40px 20px;
+      display:flex;
+      justify-content:center;
+    }
+
+    .card{
+      background:white;
+      border-radius:18px;
+      padding:25px;
+      box-shadow:0 8px 25px rgba(0,0,0,0.08);
+      width:100%;
+    }
+
+    .app-title{
+      font-size:1.4rem;
+      margin-bottom:20px;
+      font-weight:600;
+      color:#222;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      margin-bottom: 15px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background:#fafafa;
+      padding:15px;
+      border-radius:12px;
+      border:1px solid #eee;
+    }
+
+    .controls label,
+    .controls button {
+      font-size:14px;
+    }
+
+    .controls input[type="range"]{
+      accent-color:#111;
+    }
+
+    button{
+      background:#111;
+      color:white;
+      border:none;
+      padding:10px 16px;
+      border-radius:10px;
+      cursor:pointer;
+      transition:0.2s;
+    }
+
+    button:hover{
+      opacity:0.85;
+    }
+
+    .timer{
+      font-weight:bold;
+      color:#444;
+    }
+
+    canvas {
+      border-radius:14px;
+      border:2px solid #111;
+      background-color: #f4e1b5;
+      width:100%;
+      max-width:780px;
+      height:auto;
+      display:block;
+      margin:auto;
+    }
+
+    footer{
+      margin-top:40px;
+      padding:20px;
+      color:#777;
+      font-size:0.9rem;
+    }
+
+    @media(max-width:900px){
+      .controls{
+        flex-direction:column;
+        align-items:flex-start;
+      }
+
+      canvas{
+        width:100%;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Diego Cordero Reyes</h1>
+  <p>Simulación genética de ecosistema</p>
+</header>
+
+<main>
+  <div class="card">
+
+    <div class="app-title">
+      Simulador de Leones, Cebras y Zanahorias
+    </div>
+
+    <div class="controls">
+      <label for="lionRange">Leones: <span id="lionCount">3</span></label>
+      <input type="range" id="lionRange" min="0" max="20" value="3">
+
+      <label for="zebraRange">Cebras: <span id="zebraCount">10</span></label>
+      <input type="range" id="zebraRange" min="0" max="20" value="10">
+
+      <label for="carrotRange">Zanahorias: <span id="carrotCount">3</span></label>
+      <input type="range" id="carrotRange" min="0" max="20" value="3">
+
+      <button id="startBtn">Iniciar</button>
+      <button id="pauseBtn">Pausa</button>
+      <button id="resumeBtn" style="display:none;">Reanudar</button>
+
+      <div class="timer">
+        ⏱ <span id="timer">00:00</span>
+      </div>
+    </div>
+
+    <canvas id="simCanvas" width="780" height="520"></canvas>
+
+  </div>
+</main>
+
+<footer>
+  © 2026 Diego Cordero Reyes
+</footer>
+
+<script>
+
+const canvas = document.getElementById("simCanvas");
+const ctx = canvas.getContext("2d");
+
+const lionEmoji = "🦁",
+      zebraEmoji = "🦓",
+      carrotEmoji = "🥕",
+      palmEmoji = "🌴";
+
+let entities = [],
+    palms = [],
+    carrots = [];
+
+let timerInterval,
+    gameInterval,
+    carrotInterval;
+
+let secondsElapsed = 0;
+let entityIdCounter = 0;
+let isPaused = false;
+
+let contactTimes = {};
+
+document.getElementById("lionRange").addEventListener('input', function() {
+  document.getElementById("lionCount").textContent = this.value;
+});
+
+document.getElementById("zebraRange").addEventListener('input', function() {
+  document.getElementById("zebraCount").textContent = this.value;
+});
+
+document.getElementById("carrotRange").addEventListener('input', function() {
+  document.getElementById("carrotCount").textContent = this.value;
+});
+
+function startSim() {
+
+  clearCanvas();
+
+  entities = [];
+  carrots = [];
+  contactTimes = {};
+  entityIdCounter = 0;
+  isPaused = false;
+
+  clearInterval(timerInterval);
+  clearInterval(gameInterval);
+  clearInterval(carrotInterval);
+
+  addEntities(lionEmoji, document.getElementById("lionRange").value, '🦁');
+  addEntities(zebraEmoji, document.getElementById("zebraRange").value, '🦓');
+
+  addCarrots(document.getElementById("carrotRange").value);
+
+  generatePalms();
+
+  startTimer();
+
+  gameInterval = setInterval(updateGame, 500);
+
+  carrotInterval = setInterval(() => {
+    if (!isPaused) {
+      addCarrots(1);
+    }
+  }, 3000);
+
+  document.getElementById("resumeBtn").style.display = "none";
+  document.getElementById("pauseBtn").style.display = "inline";
+}
+
+function generatePalms() {
+
+  palms = [];
+
+  for (let i = 0; i < 10; i++) {
+
+    const x = Math.random() * (canvas.width - 40) + 20;
+    const y = Math.random() * (canvas.height - 40) + 20;
+
+    palms.push({x, y});
+  }
+}
+
+function addEntities(emoji, count, type) {
+
+  for (let i = 0; i < count; i++) {
+
+    const x = Math.random() * (canvas.width - 40) + 20;
+    const y = Math.random() * (canvas.height - 40) + 20;
+
+    entities.push({
+      id: entityIdCounter++,
+      emoji,
+      x,
+      y,
+      type,
+      speed: (0.2 + Math.random() * 0.1) * 10,
+      genome: generateGenome(type),
+      target: null,
+      hasReproduced: false,
+      birthTime: secondsElapsed
+    });
+  }
+}
+
+function addCarrots(count) {
+
+  for (let i = 0; i < count; i++) {
+
+    const x = Math.random() * (canvas.width - 40) + 20;
+    const y = Math.random() * (canvas.height - 40) + 20;
+
+    carrots.push({x,y});
+  }
+}
+
+function generateGenome(type) {
+
+  const V = Math.random() > 0.5 ? 'V' : 'v';
+  const D = Math.random() > 0.5 ? 'D' : 'd';
+  const S = Math.random() > 0.5 ? 'S' : 's';
+  const F = Math.random() > 0.5 ? 'F' : 'f';
+  const H_M = Math.random() > 0.5 ? 'M' : 'H';
+
+  if(type === '🦓' || type === '🦁'){
+    return `${V}${D}${S}${F}${H_M}`;
+  }
+
+  return "";
+}
+
+function startTimer() {
+
+  clearInterval(timerInterval);
+
+  secondsElapsed = 0;
+
+  timerInterval = setInterval(() => {
+
+    if(!isPaused){
+
+      secondsElapsed++;
+
+      const minutes = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+      const seconds = String(secondsElapsed % 60).padStart(2, '0');
+
+      document.getElementById("timer").textContent = `${minutes}:${seconds}`;
+    }
+
+  },1000);
+}
+
+document.getElementById("pauseBtn").addEventListener('click', () => {
+
+  isPaused = true;
+
+  document.getElementById("resumeBtn").style.display = "inline";
+  document.getElementById("pauseBtn").style.display = "none";
+});
+
+document.getElementById("resumeBtn").addEventListener('click', () => {
+
+  isPaused = false;
+
+  document.getElementById("resumeBtn").style.display = "none";
+  document.getElementById("pauseBtn").style.display = "inline";
+});
+
+function updateGame(){
+
+  if(!isPaused){
+
+    clearCanvas();
+
+    drawPalms();
+
+    drawCarrots();
+
+    entities.forEach(entity => {
+
+      moveEntity(entity);
+
+      drawEntity(entity);
+
+      checkCollisions(entity);
+    });
+  }
+}
+
+function drawPalms(){
+
+  palms.forEach(palm => {
+
+    ctx.font = "26px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(palmEmoji, palm.x, palm.y);
+  });
+}
+
+function drawCarrots(){
+
+  carrots.forEach(carrot => {
+
+    ctx.beginPath();
+
+    ctx.arc(carrot.x, carrot.y, 15, 0, Math.PI * 2);
+
+    ctx.fillStyle = "orange";
+
+    ctx.fill();
+
+    ctx.closePath();
+
+    ctx.font = "16px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "black";
+
+    ctx.fillText(carrotEmoji, carrot.x, carrot.y);
+  });
+}
+
+function drawEntity(entity){
+
+  ctx.beginPath();
+
+  ctx.arc(entity.x, entity.y, 15, 0, Math.PI * 2);
+
+  ctx.fillStyle = entity.genome.includes('M') ? "lightblue" : "pink";
+
+  ctx.fill();
+
+  ctx.closePath();
+
+  ctx.font = "16px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "black";
+
+  ctx.fillText(entity.emoji, entity.x, entity.y);
+
+  ctx.fillText(entity.genome, entity.x, entity.y + 20);
+}
+
+function moveEntity(entity){
+
+  if(entity.emoji === lionEmoji){
+
+    if(secondsElapsed - entity.birthTime < 5){
+      return;
+    }
+  }
+
+  if(entity.emoji === lionEmoji && (!entity.target || !entities.includes(entity.target))){
+    entity.target = findClosestEntity(entity, zebraEmoji);
+  }
+
+  else if(entity.emoji === zebraEmoji && (!entity.target || (!carrots.includes(entity.target)))){
+    entity.target = findClosestEntity(entity, carrotEmoji);
+  }
+
+  if(entity.target){
+
+    const dx = entity.target.x - entity.x;
+    const dy = entity.target.y - entity.y;
+
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    const directionX = dx / distance;
+    const directionY = dy / distance;
+
+    entity.x += directionX * entity.speed;
+    entity.y += directionY * entity.speed;
+
+    entity.x = Math.max(15, Math.min(entity.x, canvas.width - 15));
+    entity.y = Math.max(15, Math.min(entity.y, canvas.height - 15));
+  }
+}
+
+function findClosestEntity(entity, targetType){
+
+  let closest = null;
+  let minDistance = Infinity;
+  let candidates = [];
+
+  if(targetType === carrotEmoji){
+    candidates = carrots;
+  } else {
+    candidates = entities.filter(e => e.emoji === targetType);
+  }
+
+  candidates.forEach(target => {
+
+    const dx = target.x - entity.x;
+    const dy = target.y - entity.y;
+
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    if(distance < minDistance){
+
+      minDistance = distance;
+      closest = target;
+    }
+  });
+
+  return closest;
+}
+
+function checkCollisions(entity){
+
+  if(entity.emoji === lionEmoji){
+
+    entities.forEach(other => {
+
+      if(other !== entity && other.emoji === zebraEmoji){
+
+        const dx = entity.x - other.x;
+        const dy = entity.y - other.y;
+
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if(distance < 30){
+
+          entities = entities.filter(e => e !== other);
+
+          entity.target = null;
+        }
+      }
+    });
+  }
+
+  else if(entity.emoji === zebraEmoji){
+
+    carrots.forEach((carrot, index) => {
+
+      const dx = entity.x - carrot.x;
+      const dy = entity.y - carrot.y;
+
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      if(distance < 30){
+
+        carrots.splice(index,1);
+
+        entity.target = null;
+      }
+    });
+  }
+
+  entities.forEach(other => {
+
+    if(other !== entity && entity.emoji === other.emoji){
+
+      const dx = entity.x - other.x;
+      const dy = entity.y - other.y;
+
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      if(distance < 30){
+
+        handleReproduction(entity, other);
+      }
+    }
+  });
+}
+
+function handleReproduction(entity1, entity2){
+
+  if(entity1.emoji === entity2.emoji){
+
+    const sex1 = entity1.genome.slice(-1);
+    const sex2 = entity2.genome.slice(-1);
+
+    if(entity1.hasReproduced || entity2.hasReproduced){
+      return;
+    }
+
+    if((sex1 === 'H' && sex2 === 'M') || (sex1 === 'M' && sex2 === 'H')){
+
+      const key = [entity1.id, entity2.id].sort().join('-');
+
+      if(!contactTimes[key]){
+        contactTimes[key] = 0;
+      }
+
+      contactTimes[key]++;
+
+      if(contactTimes[key] > 5){
+
+        createOffspring(entity1, entity2);
+
+        entity1.hasReproduced = true;
+        entity2.hasReproduced = true;
+
+        contactTimes[key] = 0;
+      }
+    }
+  }
+}
+
+function createOffspring(parent1, parent2){
+
+  const genome1 = parent1.genome;
+  const genome2 = parent2.genome;
+
+  let offspringGenome = '';
+
+  for(let i = 0; i < genome1.length - 1; i++){
+
+    const alleleFromParent1 = genome1[i];
+    const alleleFromParent2 = genome2[i];
+
+    const alleles = [
+      alleleFromParent1,
+      alleleFromParent2
+    ];
+
+    offspringGenome += getDominantAllele(alleles);
+  }
+
+  const sex = Math.random() > 0.5 ? 'M' : 'H';
+
+  offspringGenome += sex;
+
+  const x = (parent1.x + parent2.x) / 2 + Math.random() * 20 - 10;
+  const y = (parent1.y + parent2.y) / 2 + Math.random() * 20 - 10;
+
+  entities.push({
+    id: entityIdCounter++,
+    emoji: parent1.emoji,
+    x,
+    y,
+    type: parent1.type,
+    speed: (0.2 + Math.random() * 0.1) * 10,
+    genome: offspringGenome,
+    target: null,
+    hasReproduced:false,
+    birthTime: secondsElapsed
+  });
+}
+
+function getDominantAllele(alleles){
+
+  if(alleles.some(allele => allele === allele.toUpperCase())){
+
+    return alleles.find(allele => allele === allele.toUpperCase()).toUpperCase();
+  }
+
+  return alleles[0].toLowerCase();
+}
+
+function clearCanvas(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+document.getElementById("startBtn").addEventListener('click', startSim);
+
+</script>
+
+</body>
+</html>
